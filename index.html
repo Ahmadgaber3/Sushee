@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ميزو سوشي | MIZO SUSHI - منشئ كومبو السوشي</title>
+    
+    <meta name="theme-color" content="#ff0015">
+    <link rel="manifest" href="manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- مكتبات Firebase اللحظية -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    
+    <style>
+        /* ================= الثيمات المتغيرة ================= */
+        :root, [data-theme="light"] {
+            --bg: linear-gradient(180deg, #ffffff 0%, #f8fafc 50%, #f1f5f9 100%); 
+            --card-inner-bg: #ffffff; 
+            --card-outer-border: #cbd5e1; 
+            --card-text: #0f172a; 
+            --card-desc-text: #475569; 
+            --main-text: #0f172a; 
+            --desc-text: #64748b; 
+            --brand-red: #ff0015; 
+            --brand-red-light: #fff1f2;
+            --button-black: #1f1f1f; 
+            --white: #ffffff; 
+            --header-bg: #ffffff; 
+            --card-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); 
+            --border-color: #e2e8f0; 
+            --input-bg: #f8fafc;
+            --combo-box-bg: #ffffff;
+            --combo-box-border: #ff0015;
+            --combo-box-shadow: 0 8px 24px rgba(255, 0, 21, 0.12);
+        }
+
+        [data-theme="dark"] {
+            --bg: #121212; 
+            --card-inner-bg: #1e1e1e; 
+            --card-outer-border: #334155; 
+            --card-text: #f8fafc; 
+            --card-desc-text: #94a3b8; 
+            --main-text: #f8fafc; 
+            --desc-text: #cbd5e1; 
+            --brand-red: #ff0015; 
+            --brand-red-light: rgba(255, 0, 21, 0.15);
+            --button-black: #1f1f1f; 
+            --white: #ffffff; 
+            --header-bg: #1e1e1e; 
+            --card-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); 
+            --border-color: #334155; 
+            --input-bg: #2d3748;
+            --combo-box-bg: #1e1e1e;
+            --combo-box-border: #ff0015;
+            --combo-box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box; 
+            font-family: 'Cairo', sans-serif; 
+            -webkit-tap-highlight-color: transparent; 
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease; 
+        }
+        
+        body { 
+            background: var(--bg); 
+            background-attachment: fixed;
+            color: var(--main-text); 
+            line-height: 1.4; 
+            overflow-x: hidden; 
+            padding-bottom: 90px;
+        }
+
+        /* ================= شاشة التحميل ================= */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #141414; 
+            z-index: 3000;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        
+        .loader-content { text-align: center; padding: 20px; max-width: 90%; display: flex; flex-direction: column; align-items: center; }
+        
+        .loader-logo-final {
+            width: 170px; 
+            height: 170px; 
+            margin-bottom: 15px;
+            background-image: url('./images/logooo.png');
+            background-size: contain; 
+            background-position: center;
+            background-repeat: no-repeat;
+            border-radius: 16px; 
+        }
+        
+        .loader-slogan { font-size: 1.1rem; font-weight: 800; color: var(--brand-red); margin-top: 10px; }
+        .loader-counter { font-size: 1.1rem; font-weight: 800; color: #ffffff; margin-top: 12px; }
+        .loading-bar { width: 160px; height: 6px; background: rgba(255, 255, 255, 0.15); margin: 10px auto 0 auto; border-radius: 10px; overflow: hidden; }
+        .loading-bar span { display: block; width: 0%; height: 100%; background: var(--brand-red); border-radius: 10px; transition: width 0.2s ease; }
+        .splash-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        /* ================= نافذة اختيار الكومبو ================= */
+        .combo-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(6px);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .combo-selection-card {
+            background: var(--card-inner-bg);
+            border-radius: 22px;
+            padding: 20px 16px;
+            width: 100%;
+            max-width: 440px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            border: 2px solid var(--brand-red);
+            animation: zoomIn 0.25s ease-out;
+        }
+
+        @keyframes zoomIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .combo-modal-title { font-size: 1.25rem; font-weight: 900; color: var(--brand-red); margin-bottom: 4px; }
+        .combo-modal-subtitle { font-size: 0.8rem; font-weight: 700; color: var(--desc-text); margin-bottom: 14px; }
+
+        .combo-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .combo-grid .combo-opt-card:last-child:nth-child(odd) { grid-column: span 2; }
+
+        .combo-opt-card {
+            background: var(--input-bg);
+            border: 1.5px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .combo-opt-card:active {
+            border-color: var(--brand-red);
+            transform: scale(0.97);
+            background: var(--brand-red-light);
+        }
+
+        .combo-opt-pieces { font-size: 1.05rem; font-weight: 900; color: var(--main-text); }
+        .combo-opt-badge { background: var(--brand-red); color: #ffffff; font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 20px; }
+        .combo-opt-price { font-size: 0.82rem; font-weight: 900; color: var(--brand-red); margin-top: 2px; }
+
+        /* ================= الهيدر ================= */
+        .sticky-wrapper { position: sticky; top: 0; z-index: 1000; background: var(--header-bg); border-bottom: 1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04); }
+        header { display: flex; flex-direction: column; align-items: center; padding: 10px 0 6px 0; position: relative; }
+        .header-top { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        
+        .header-logo-final { 
+            width: 80px; 
+            height: 80px; 
+            background-image: url('./images/logooo.png');
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            border-radius: 10px;
+        }
+        
+        .header-left-actions { position: absolute; left: 16px; top: 22px; display: flex; align-items: center; }
+        .header-right-actions { position: absolute; right: 16px; top: 22px; display: flex; align-items: center; z-index: 1010; }
+
+        .cart-trigger, .theme-toggle-btn { 
+            background: var(--input-bg); 
+            color: var(--main-text); 
+            width: 38px; 
+            height: 38px; 
+            border-radius: 12px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+            font-size: 1.1rem; 
+            border: 1px solid var(--border-color); 
+            position: relative; 
+            outline: none;
+        }
+
+        .badge { position: absolute; top: -3px; right: -3px; background: var(--brand-red); color: #ffffff; font-size: 8px; font-weight: 900; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #ffffff; transform: scale(0); }
+        .badge.show { transform: scale(1); }
+
+        /* ================= بطاقة ملخص الكومبو المنظمة والبارزة ================= */
+        .combo-summary-card {
+            margin: 6px 14px 10px 14px;
+            background: var(--combo-box-bg);
+            border: 2px solid var(--combo-box-border);
+            border-radius: 14px;
+            padding: 10px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: var(--combo-box-shadow);
+        }
+
+        .combo-info-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            font-weight: 900;
+        }
+
+        .combo-change-link {
+            background: var(--brand-red-light);
+            color: var(--brand-red);
+            padding: 3px 8px;
+            border-radius: 8px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+            border: 1px solid rgba(255, 0, 21, 0.2);
+        }
+
+        .combo-progress-wrapper {
+            width: 100%;
+            height: 8px;
+            background: var(--border-color);
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 2px 0;
+        }
+
+        .combo-progress-fill {
+            height: 100%;
+            background: var(--brand-red);
+            width: 0%;
+            border-radius: 6px;
+            transition: width 0.3s ease;
+        }
+
+        .combo-progress-fill.done { background: #16a34a; }
+
+        .combo-status-text {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.76rem;
+            font-weight: 800;
+            color: var(--desc-text);
+        }
+
+        /* ================= شريط الأقسام ================= */
+        .category-nav { 
+            display: flex; 
+            overflow-x: auto; 
+            white-space: nowrap; 
+            padding: 8px 14px; 
+            gap: 12px; 
+            scrollbar-width: none; 
+            background: var(--header-bg); 
+            border-top: 1px solid var(--border-color); 
+        }
+        .category-nav::-webkit-scrollbar { display: none; }
+        
+        .cat-item { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            width: 72px; 
+            flex-shrink: 0;
+            cursor: pointer; 
+        }
+        
+        .cat-img-box { 
+            width: 54px; 
+            height: 54px; 
+            border-radius: 14px; 
+            background: var(--input-bg); 
+            overflow: hidden; 
+            border: 1.5px solid var(--border-color); 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cat-img-box img { width: 100%; height: 100%; object-fit: cover; }
+        .cat-item.active .cat-img-box { border-color: var(--brand-red); border-width: 2px; transform: scale(1.04); }
+        
+        .cat-item span { 
+            font-size: 0.7rem; 
+            font-weight: 800; 
+            color: var(--desc-text); 
+            margin-top: 4px; 
+            text-align: center;
+            width: 100%;
+        } 
+        .cat-item.active span { color: var(--main-text); font-weight: 900; }
+
+        /* ================= قائمة الكروت ================= */
+        .menu-list { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; max-width: 580px; margin: auto; min-height: 380px; }
+        
+        .food-card { 
+            background: var(--card-inner-bg); 
+            border-radius: 14px; 
+            display: flex; 
+            flex-direction: column; 
+            padding: 10px; 
+            box-shadow: var(--card-shadow); 
+            border: 1px solid var(--card-outer-border); 
+            gap: 6px; 
+            position: relative; 
+        }
+
+        .card-top-content { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; }
+        
+        .card-image-wrapper { 
+            width: 78px; 
+            height: 78px; 
+            border-radius: 10px; 
+            overflow: hidden; 
+            flex-shrink: 0; 
+            background: var(--card-inner-bg); 
+            border: 1px solid var(--card-outer-border); 
+        }
+        
+        .food-card .item-img { width: 100%; height: 100%; object-fit: cover; }
+        .card-details-wrapper { display: flex; flex-direction: column; gap: 2px; text-align: right; flex: 1; min-width: 0; }
+
+        .food-name { font-weight: 800; font-size: 0.92rem; color: var(--card-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+        .food-ingredients { font-size: 0.68rem; color: var(--card-desc-text); font-weight: 600; line-height: 1.2; }
+
+        .item-fixed-pieces-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: var(--brand-red-light);
+            color: var(--brand-red);
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 0, 21, 0.2);
+            width: fit-content;
+            margin-top: 2px;
+        }
+
+        .card-bottom-content { 
+            display: flex; 
+            flex-direction: row-reverse; 
+            justify-content: space-between; 
+            align-items: center; 
+            width: 100%; 
+            padding-top: 6px; 
+            border-top: 1px dashed var(--border-color); 
+        }
+
+        .add-btn { 
+            background: var(--brand-red); 
+            color: #ffffff; 
+            border: none; 
+            padding: 0 16px;
+            height: 34px; 
+            border-radius: 8px; 
+            font-size: 0.78rem; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-weight: 800; 
+        }
+
+        .add-btn.out-of-stock-mode { 
+            background: #64748b !important; 
+            cursor: not-allowed !important; 
+            opacity: 0.8;
+        }
+        
+        .add-btn.success-state { background: #dcfce7 !important; color: #15803d !important; }
+
+        .price-container-leftish { display: flex; align-items: center; font-size: 0.78rem; font-weight: 800; color: var(--brand-red); }
+
+        /* ================= شريط تتبع الطلب للزبون ================= */
+        .user-order-tracker-bar {
+            position: fixed;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            max-width: 480px;
+            background: var(--header-bg);
+            border: 2px solid var(--brand-red);
+            border-radius: 16px;
+            padding: 10px 14px;
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+            z-index: 1800;
+        }
+
+        .tracker-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; font-weight: 800; }
+        .tracker-status-tag { padding: 3px 8px; border-radius: 8px; font-size: 0.72rem; font-weight: 800; }
+        .status-prep { background: #fef08a; color: #854d0e; }
+        .status-delivering { background: #bfdbfe; color: #1e40af; }
+        .status-completed { background: #dcfce7; color: #166534; }
+        .status-canceled { background: #fee2e2; color: #991b1b; }
+
+        .chat-btn-trigger {
+            background: var(--brand-red);
+            color: #ffffff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 2px;
+        }
+
+        /* ================= زر اختيار منطقة التوصيل ================= */
+        .select-zone-trigger-btn {
+            width: 100%;
+            padding: 11px 12px;
+            background: var(--card-inner-bg);
+            border: 1.5px solid var(--brand-red);
+            border-radius: 10px;
+            color: var(--main-text);
+            font-weight: 800;
+            font-size: 0.82rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            margin-bottom: 8px;
+        }
+
+        .zone-modal-card-list { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; margin-top: 10px; }
+        .zone-card-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 10px; cursor: pointer; }
+        .zone-card-item.selected { border-color: var(--brand-red); background: var(--brand-red-light); }
+        .zone-card-name { font-size: 0.85rem; font-weight: 800; }
+        .zone-card-price { font-size: 0.82rem; font-weight: 900; color: var(--brand-red); background: #fee2e2; padding: 2px 8px; border-radius: 6px; }
+
+        /* ================= الفوتر ================= */
+        .restaurant-footer { position: relative; padding: 20px 15px; text-align: center; background: var(--header-bg); border-top: 1px solid var(--border-color); margin-top: 20px; }
+        .footer-address-bar { font-size: 0.75rem; font-weight: 700; margin-bottom: 10px; padding: 8px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--border-color); }
+        .footer-phones a { color: var(--desc-text); text-decoration: none; font-weight: 800; font-size: 0.9rem; margin: 0 6px; }
+        .footer-rights { font-size: 0.68rem; margin-top: 5px; }
+        .admin-trigger { position: absolute; bottom: 8px; left: 8px; background: transparent; border: none; cursor: pointer; opacity: 0.2; font-size: 1.1rem; }
+
+        /* ================= النوافذ والشات ================= */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 4000; display: none; justify-content: center; align-items: flex-end; backdrop-filter: blur(4px); }
+        .modal-content { background: var(--card-inner-bg); color: var(--main-text); width: 100%; max-width: 480px; padding: 16px 18px; border-radius: 20px 20px 0 0; max-height: 85vh; overflow-y: auto; }
+
+        .cart-item-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 10px; margin-bottom: 6px; }
+        .cart-item-img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+        .cart-item-info { flex: 1; text-align: right; }
+        .cart-item-name { font-weight: 800; font-size: 0.82rem; } 
+        .cart-item-pieces-badge { color: var(--brand-red); font-weight: 800; font-size: 0.72rem; }
+        .remove-btn { color: #ef4444; font-weight: 800; font-size: 0.75rem; cursor: pointer; padding: 4px; }
+        
+        .user-fields input, .user-fields textarea { 
+            background: var(--input-bg); 
+            border: 1px solid var(--border-color); 
+            padding: 10px 12px; 
+            border-radius: 10px; 
+            width: 100%; 
+            margin-bottom: 6px; 
+            color: var(--main-text); 
+            text-align: right; 
+            font-size: 0.8rem; 
+            font-weight: 700;
+            outline: none;
+        }
+
+        .submit-btn { background: var(--brand-red); color: #ffffff; border: none; padding: 12px; border-radius: 10px; width: 100%; font-weight: 800; font-size: 0.92rem; cursor: pointer; }
+
+        .admin-modal-content {
+            background: var(--card-inner-bg);
+            padding: 18px;
+            border-radius: 18px;
+            width: 95%;
+            max-width: 520px;
+            margin: auto;
+            border: 1px solid var(--border-color);
+            text-align: center;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .admin-nav-tabs { display: flex; gap: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 6px; }
+        .admin-tab-btn { flex: 1; padding: 6px 4px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--main-text); font-size: 0.74rem; font-weight: 800; cursor: pointer; }
+        .admin-tab-btn.active { background: var(--brand-red); color: #ffffff; border-color: var(--brand-red); }
+        .admin-tab-section { display: none; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 60vh; }
+        .admin-tab-section.active { display: flex; }
+
+        .global-control-box { display: flex; gap: 6px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color); }
+        .global-btn { flex: 1; padding: 8px; border-radius: 8px; border: none; font-weight: 800; font-size: 0.78rem; cursor: pointer; }
+        .global-btn.open { background: #2e7d32; color: #fff; }
+        .global-btn.close { background: #c62828; color: #fff; }
+
+        .admin-items-list { overflow-y: auto; max-height: 50vh; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
+        .admin-item-row { display: flex; align-items: center; justify-content: space-between; background: var(--input-bg); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .admin-item-name { font-size: 0.78rem; font-weight: 800; color: var(--main-text); text-align: right; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .admin-toggle-btn { padding: 5px 10px; border-radius: 6px; border: none; font-size: 0.72rem; font-weight: 800; cursor: pointer; }
+        .admin-toggle-btn.btn-in-stock { background: #dcfce7; color: #15803d; }
+        .admin-toggle-btn.btn-out-stock { background: #fee2e2; color: #991b1b; }
+
+        .admin-btn { padding: 8px; margin: 4px 0; border: none; border-radius: 6px; width: 100%; font-weight: 800; cursor: pointer; font-size: 0.82rem; }
+        .admin-btn-open { background: #2e7d32; color: #fff; }
+        .admin-btn-cancel { background: #555; color: #fff; }
+
+        .live-order-card { background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 10px; text-align: right; display: flex; flex-direction: column; gap: 4px; position: relative; }
+        .delete-order-x-btn { position: absolute; top: 8px; left: 8px; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 0.75rem; cursor: pointer; }
+        .live-order-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--border-color); padding-bottom: 4px; padding-left: 24px; font-weight: 800; font-size: 0.8rem; }
+        .live-order-items { font-size: 0.74rem; color: var(--main-text); line-height: 1.3; background: var(--card-inner-bg); padding: 6px; border-radius: 6px; margin: 2px 0; }
+        .live-order-actions { display: flex; gap: 4px; margin-top: 2px; }
+        .live-status-btn { flex: 1; padding: 4px; border-radius: 4px; border: none; font-size: 0.65rem; font-weight: 800; cursor: pointer; }
+
+        /* شات */
+        .chat-box-container { display: flex; flex-direction: column; height: 300px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--border-color); padding: 6px; margin-top: 8px; }
+        .chat-messages-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 4px; }
+        .chat-msg-bubble { max-width: 80%; padding: 6px 10px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; line-height: 1.3; }
+        .chat-msg-bubble.user { background: var(--brand-red); color: #ffffff; align-self: flex-start; border-bottom-right-radius: 2px; }
+        .chat-msg-bubble.admin { background: #1f1f1f; color: #ffffff; align-self: flex-end; border-bottom-left-radius: 2px; }
+        .chat-input-row { display: flex; gap: 4px; margin-top: 4px; }
+        .chat-input-field { flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-inner-bg); color: var(--main-text); font-size: 0.78rem; outline: none; }
+        .chat-send-btn { background: var(--brand-red); color: #ffffff; border: none; padding: 6px 12px; border-radius: 6px; font-weight: 800; cursor: pointer; font-size: 0.78rem; }
+    </style>
+</head>
+<body>
+
+    <!-- شاشة التحميل -->
+    <div id="splash-screen">
+        <div class="loader-content">
+            <div class="loader-logo-final"></div>
+            <p class="loader-slogan">#Fresh_Sushi_Everyday 🍣</p>
+            <div class="loader-counter" id="loadCounter">0%</div>
+            <div class="loading-bar"><span id="loadProgress"></span></div>
+        </div>
+    </div>
+
+    <!-- نافذة اختيار حجم الكومبو الإلزامية عند الفتح -->
+    <div class="combo-modal-overlay" id="initialComboModal">
+        <div class="combo-selection-card">
+            <h2 class="combo-modal-title">🍱 اختر حجم البوكس أولاً</h2>
+            <p class="combo-modal-subtitle">اختر الكومبو المطلوب وابدأ تشكيل قطعك المفضلة بنفسك!</p>
+            
+            <div class="combo-grid">
+                <div class="combo-opt-card" onclick="selectInitialCombo(12, 190)">
+                    <span class="combo-opt-badge">كومبو فردي</span>
+                    <span class="combo-opt-pieces">12 قطعة</span>
+                    <span class="combo-opt-price">190 ج.م</span>
+                </div>
+                <div class="combo-opt-card" onclick="selectInitialCombo(18, 280)">
+                    <span class="combo-opt-badge">كومبو ميزو</span>
+                    <span class="combo-opt-pieces">18 قطعة</span>
+                    <span class="combo-opt-price">280 ج.م</span>
+                </div>
+                <div class="combo-opt-card" onclick="selectInitialCombo(30, 440)">
+                    <span class="combo-opt-badge">كومبو التوفير</span>
+                    <span class="combo-opt-pieces">30 قطعة</span>
+                    <span class="combo-opt-price">440 ج.م</span>
+                </div>
+                <div class="combo-opt-card" onclick="selectInitialCombo(50, 720)">
+                    <span class="combo-opt-badge">كومبو العيلة</span>
+                    <span class="combo-opt-pieces">50 قطعة</span>
+                    <span class="combo-opt-price">720 ج.م</span>
+                </div>
+                <div class="combo-opt-card" onclick="selectInitialCombo(70, 990)">
+                    <span class="combo-opt-badge">كومبو الوحش VIP</span>
+                    <span class="combo-opt-pieces">70 قطعة</span>
+                    <span class="combo-opt-price">990 ج.م</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sticky-wrapper">
+        <header>
+            <div class="header-right-actions">
+                <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="تغيير المظهر">
+                    <span id="themeIcon">☀️</span>
+                </button>
+            </div>
+
+            <div class="header-top">
+                <div class="header-logo-final"></div>
+            </div>
+
+            <div class="header-left-actions">
+                <button class="cart-trigger" onclick="toggleCart(true)" id="cartBtn">
+                    <span class="badge" id="cartBadge">0</span>
+                    <span>🛒</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- بطاقة متابعة الكومبو البارزة والمفصولة تماماً -->
+        <div class="combo-summary-card">
+            <div class="combo-info-top">
+                <span>🍱 <b id="comboCardName">كومبو 30 قطعة</b></span>
+                <span class="combo-change-link" onclick="openComboSelectionModal()">تغيير الكومبو 🔄</span>
+            </div>
+            <div class="combo-progress-wrapper">
+                <div class="combo-progress-fill" id="comboProgressFill"></div>
+            </div>
+            <div class="combo-status-text">
+                <span id="comboSelectedCount">المختار: 0 قطعة</span>
+                <span id="comboRemainingCount" style="color: var(--brand-red); font-weight: 900;">المتبقي: 30 قطعة</span>
+            </div>
+        </div>
+
+        <div class="category-nav" id="catNav"></div>
+    </div>
+
+    <main id="menuList" class="menu-list"></main>
+
+    <!-- شريط تتبع حالة الطلب للزبون -->
+    <div class="user-order-tracker-bar" id="userOrderTrackerBar">
+        <div class="tracker-header">
+            <span>🛵 متابعة حالة أوردرك:</span>
+            <span class="tracker-status-tag status-prep" id="userTrackerStatusTag">⏳ جاري التجهيز</span>
+        </div>
+        <div style="font-size: 0.72rem; color: var(--desc-text); text-align: right;" id="userTrackerDesc">
+            تم استلام طلبك وجاري التجهيز 🍣
+        </div>
+        <button class="chat-btn-trigger" onclick="openUserChatModal()">
+            💬 شات مع المطعم
+        </button>
+    </div>
+
+    <!-- الفوتر -->
+    <footer class="restaurant-footer">
+        <div class="footer-address-bar">
+            <span style="color:var(--brand-red); font-weight:800;">📍 العنوان:</span>
+            <span>شارع جمال عبد الناصر جسر السويس القاهره</span>
+        </div>
+
+        <div class="footer-phones">
+            <span style="font-weight: 800; font-size: 0.8rem; display: block; margin-bottom: 4px;">📞 أرقام الطلبات والواتساب:</span>
+            <a href="tel:01556620644">01556620644</a> | <a href="tel:01102598002">01102598002</a>
+        </div>
+        <p class="footer-rights">جميع الحقوق محفوظة لمطعم Mizo Sushi © 2026</p>
+
+        <button class="admin-trigger" onclick="openAdminModal()">⚙️</button>
+    </footer>
+
+    <!-- نافذة السلة وإتمام الطلب -->
+    <div class="modal" id="cartModal" onclick="if(event.target==this) toggleCart(false)">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 8px; font-size: 1rem; font-weight: 800;">تفاصيل تشكيلة الكومبو 🍱</h3>
+            
+            <div style="background: var(--brand-red-light); padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-weight:800; font-size:0.8rem;" id="cartComboTitle">الكومبو: 30 قطعة</span>
+                <span style="font-weight:900; font-size:0.8rem; color:var(--brand-red);" id="cartPiecesStatus">0 / 30 قطعة</span>
+            </div>
+
+            <div id="cartItemsList"></div>
+            
+            <div style="margin: 8px 0; padding: 10px 12px; background: var(--input-bg); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; border: 1px solid var(--border-color);">
+                <div style="display: flex; justify-content: space-between;">
+                    <span>سعر الكومبو:</span>
+                    <b id="subtotalAmount">0 جنيه</b>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span>سعر التوصيل:</span>
+                    <b id="deliveryCostText" style="color: var(--brand-red);">0 جنيه</b>
+                </div>
+                <hr style="border: 0; border-top: 1px dashed var(--border-color); margin: 2px 0;">
+                <div style="display: flex; justify-content: space-between;">
+                    <span>المجموع الكلي:</span>
+                    <b id="totalAmount" style="color: var(--brand-red); font-size: 1.05rem;">0 جنيه</b>
+                </div>
+            </div>
+
+            <div class="user-fields">
+                <div id="deliveryZoneWrapper">
+                    <button type="button" class="select-zone-trigger-btn" onclick="openZoneModal()">
+                        <span id="selectedZoneText">📍 اضغط لاختيار منطقة التوصيل</span>
+                        <span style="color: var(--brand-red);">تغيير ➔</span>
+                    </button>
+                </div>
+
+                <input type="text" id="uName" placeholder="الاسم بالكامل">
+                <input type="tel" id="uPhone" placeholder="رقم الموبايل">
+                <input type="text" id="uAddr" placeholder="العنوان بالتفصيل (الشارع / الدور)">
+                <textarea id="uNotes" rows="2" placeholder="ملاحظات إضافية على الطلب"></textarea>
+            </div>
+            <button class="submit-btn" id="submitOrderBtn" onclick="sendToWA()">تأكيد وإرسال الطلب عبر واتساب 🍣</button>
+        </div>
+    </div>
+
+    <!-- نافذة الشات -->
+    <div class="modal" id="chatModal" style="z-index: 4500;" onclick="if(event.target==this) closeChatModal()">
+        <div class="modal-content" style="border-radius: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">
+                <h3 style="font-size: 0.9rem; font-weight: 800;" id="chatTitle">💬 محادثة الأوردر</h3>
+                <span onclick="closeChatModal()" style="cursor: pointer; font-weight: 800; font-size: 1.1rem;">✕</span>
+            </div>
+            <div class="chat-box-container">
+                <div class="chat-messages-list" id="chatMessagesList"></div>
+                <div class="chat-input-row">
+                    <input type="text" id="chatInputField" class="chat-input-field" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+                    <button class="chat-send-btn" onclick="sendChatMessage()">إرسال</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة التنبيهات -->
+    <div class="modal" id="alertBoxModal" style="align-items: center; z-index: 5000;" onclick="if(event.target==this) closeAlertModal()">
+        <div class="modal-content" style="border-radius: 18px; max-width: 360px; margin: auto; text-align: center;">
+            <div style="font-size: 1.05rem; font-weight: 800; color: var(--brand-red); margin-bottom: 6px;" id="alertModalTitle">تنبيه ⚠️</div>
+            <div style="font-size: 0.82rem; font-weight: 700; line-height: 1.4; margin-bottom: 14px;" id="alertModalMsg"></div>
+            <button class="submit-btn" onclick="closeAlertModal()">حسناً 🍣</button>
+        </div>
+    </div>
+
+    <!-- نافذة اختيار منطقة التوصيل -->
+    <div class="modal" id="zoneModal" style="z-index: 4600;" onclick="if(event.target==this) closeZoneModal()">
+        <div class="modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">
+                <h3 style="font-size: 0.95rem; font-weight: 800;">اختر منطقة التوصيل 🛵</h3>
+                <span onclick="closeZoneModal()" style="cursor: pointer; font-weight: 800; font-size: 1.1rem;">✕</span>
+            </div>
+            <div class="zone-modal-card-list" id="zoneListContainer"></div>
+        </div>
+    </div>
+
+    <!-- لوحة التحكم -->
+    <div class="modal" id="adminModal" style="align-items: center; z-index: 4800;" onclick="if(event.target==this) closeAdminModal()">
+        <div class="admin-modal-content">
+            <div id="adminLoginStep">
+                <h3 style="margin-bottom: 8px; font-size: 0.95rem;">لوحة التحكم والإدارة ⚙️</h3>
+                <input type="password" id="adminPassInput" placeholder="أدخل الرقم السري" style="width:100%; padding:8px; margin-bottom:8px; border-radius:6px; border:1px solid var(--border-color); text-align:center; font-weight:bold;">
+                <button class="admin-btn admin-btn-open" onclick="checkAdminPass()">دخول</button>
+                <button class="admin-btn admin-btn-cancel" onclick="closeAdminModal()">إلغاء</button>
+            </div>
+
+            <div id="adminControlStep" style="display: none;">
+                <div class="admin-nav-tabs">
+                    <button class="admin-tab-btn active" onclick="switchAdminTab('stockTab', this)">حالة المنيو ⚙️</button>
+                    <button class="admin-tab-btn" onclick="switchAdminTab('kitchenTab', this)">شاشة المطبخ 👨‍🍳</button>
+                </div>
+
+                <div id="stockTab" class="admin-tab-section active">
+                    <div class="global-control-box">
+                        <button class="global-btn open" onclick="setGlobalStoreStatus('open')">فتح الكل ✅</button>
+                        <button class="global-btn close" onclick="setGlobalStoreStatus('closed')">قفل الكل 🚫</button>
+                    </div>
+                    <div class="admin-items-list" id="adminItemsContainer"></div>
+                </div>
+
+                <div id="kitchenTab" class="admin-tab-section">
+                    <div id="liveOrdersContainer" style="display: flex; flex-direction: column; gap: 6px;"></div>
+                </div>
+
+                <button class="admin-btn admin-btn-cancel" onclick="closeAdminModal()" style="margin-top: 6px;">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DELIVERY_ZONES = [
+            { name: "ش جمال عبد الناصر", price: 20 },
+            { name: "الحرفيين", price: 30 },
+            { name: "التجاريين", price: 30 },
+            { name: "قباء", price: 30 },
+            { name: "المصانع", price: 30 },
+            { name: "ش الشركات", price: 30 },
+            { name: "ش الخمسين", price: 40 },
+            { name: "ش ال12", price: 40 },
+            { name: "ش ال15", price: 40 },
+            { name: "ش ال27", price: 50 },
+            { name: "ش الاربعين", price: 50 },
+            { name: "ش العشرين خلف حديقه بدر", price: 50 },
+            { name: "مدينة السلام", price: 50 },
+            { name: "اسبيكو", price: 60 },
+            { name: "النهضه", price: 70 },
+            { name: "عزبه النخل", price: 75 },
+            { name: "منطقة أخرى (يتحدد مع المطعم)", price: 0, custom: true }
+        ];
+
+        let selectedZone = null;
+        let chosenCombo = { pieces: 30, price: 440, name: "كومبو 30 قطعة" };
+        let menuData = [], cart = [];
+        let currentDeliveryCost = 0;
+        let isGlobalStoreOpen = true; 
+        let itemsStockStatus = {}; 
+        let liveOrdersData = {};
+        let activeChatOrderId = null;
+        let chatSenderRole = 'user'; 
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAyi3bQqd55atTlULXRTRm5HOuwJthlDaI",
+            authDomain: "restaurant-menu-1bfd7.firebaseapp.com",
+            databaseURL: "https://restaurant-menu-1bfd7-default-rtdb.firebaseio.com",
+            projectId: "restaurant-menu-1bfd7",
+            storageBucket: "restaurant-menu-1bfd7.firebasestorage.app",
+            messagingSenderId: "626018942432",
+            appId: "1:626018942432:web:674e7fb614275554713f85",
+            measurementId: "G-E7Z9ZLE7XC"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQlBBEwyuX_WljFEVeCSr_7-khsUJUw19uw_OZKtz9F16PFVbWZlZ8DSP7vsV9zAI_TwPm9FfgPkOUi/pub?output=csv';
+        const IMAGES_PATH = "./images/"; 
+        const SECRET_PIN = "100200";
+
+        function cleanKey(name) { return name.replace(/[.#$\[\]]/g, "_"); }
+
+        function hideSplashScreen() {
+            const splash = document.getElementById('splash-screen');
+            if (splash) splash.classList.add('splash-hidden');
+        }
+
+        function selectInitialCombo(pieces, price) {
+            chosenCombo = { pieces: Number(pieces), price: Number(price), name: `كومبو ${pieces} قطعة` };
+            cart = [];
+            const modal = document.getElementById('initialComboModal');
+            if (modal) modal.style.display = 'none';
+            updateComboUI();
+            updateCart();
+            refreshMenuDisplay();
+        }
+
+        function openComboSelectionModal() {
+            const modal = document.getElementById('initialComboModal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function getTotalPieces() {
+            return cart.reduce((sum, item) => sum + (item.pieces || 0), 0);
+        }
+
+        function getRemainingPieces() {
+            return chosenCombo.pieces - getTotalPieces();
+        }
+
+        function updateComboUI() {
+            const total = getTotalPieces();
+            const remaining = getRemainingPieces();
+            const percent = Math.min(100, Math.round((total / chosenCombo.pieces) * 100));
+
+            document.getElementById('comboCardName').innerText = `${chosenCombo.name} (${chosenCombo.price} ج.م)`;
+            document.getElementById('comboSelectedCount').innerText = `المختار: ${total} قطعة`;
+            
+            const remEl = document.getElementById('comboRemainingCount');
+            const fillEl = document.getElementById('comboProgressFill');
+
+            fillEl.style.width = `${percent}%`;
+
+            if (remaining <= 0) {
+                remEl.innerText = "اكتمل البوكس بنجاح! 🎉";
+                remEl.style.color = "#16a34a";
+                fillEl.classList.add('done');
+            } else {
+                remEl.innerText = `المتبقي: ${remaining} قطعة`;
+                remEl.style.color = "var(--brand-red)";
+                fillEl.classList.remove('done');
+            }
+
+            document.getElementById('cartComboTitle').innerText = `الكومبو: ${chosenCombo.name}`;
+            document.getElementById('cartPiecesStatus').innerText = `${total} / ${chosenCombo.pieces} قطعة`;
+        }
+
+        function showAlert(title, msg) {
+            document.getElementById('alertModalTitle').innerText = title;
+            document.getElementById('alertModalMsg').innerHTML = msg;
+            document.getElementById('alertBoxModal').style.display = 'flex';
+        }
+
+        function closeAlertModal() {
+            document.getElementById('alertBoxModal').style.display = 'none';
+        }
+
+        // Firebase Sync
+        db.ref('global_restaurant_status').on('value', (snapshot) => {
+            isGlobalStoreOpen = (snapshot.val() || 'open') === 'open';
+            refreshMenuDisplay();
+        });
+
+        db.ref('items_stock').on('value', (snapshot) => {
+            itemsStockStatus = snapshot.val() || {};
+            refreshMenuDisplay();
+            if (document.getElementById('adminControlStep').style.display === 'block') {
+                renderAdminItemsList();
+            }
+        });
+
+        db.ref('orders').on('value', (snapshot) => {
+            liveOrdersData = snapshot.val() || {};
+            renderLiveKitchenOrders();
+            checkAndRestoreUserOrder();
+        });
+
+        function checkAndRestoreUserOrder() {
+            const activeOrderId = localStorage.getItem('mizo_active_order_id');
+            if (!activeOrderId) return;
+
+            const order = liveOrdersData[activeOrderId];
+            const trackerBar = document.getElementById('userOrderTrackerBar');
+            const tag = document.getElementById('userTrackerStatusTag');
+            const desc = document.getElementById('userTrackerDesc');
+
+            if (!order) {
+                if(trackerBar) trackerBar.style.display = 'none';
+                return;
+            }
+
+            const currentStatus = order.status || 'prep';
+            if(trackerBar) trackerBar.style.display = 'flex';
+
+            if (currentStatus === 'prep') {
+                tag.className = 'tracker-status-tag status-prep';
+                tag.innerText = '⏳ جاري التجهيز';
+                desc.innerText = 'تم استلام طلبك وجاري تحضيره بعناية 🍣';
+            } else if (currentStatus === 'delivering') {
+                tag.className = 'tracker-status-tag status-delivering';
+                tag.innerText = '🛵 خرج للتوصيل';
+                desc.innerText = 'الطلب في الطريق إليك مع الدليفري! 🚀';
+            } else if (currentStatus === 'completed') {
+                tag.className = 'tracker-status-tag status-completed';
+                tag.innerText = '✅ تم التسليم';
+                desc.innerText = 'بالهناء والشفاء! شكراً لطلبك من Mizo Sushi 🍣';
+                setTimeout(() => {
+                    if(trackerBar) trackerBar.style.display = 'none';
+                    localStorage.removeItem('mizo_active_order_id');
+                }, 10000);
+            }
+        }
+
+        function parseCSVLine(text) {
+            const result = []; let insideQuote = false; let entry = "";
+            for (let i = 0; i < text.length; i++) {
+                let char = text[i];
+                if (char === '"') { insideQuote = !insideQuote; } 
+                else if (char === ',' && !insideQuote) { result.push(entry.trim()); entry = ""; } 
+                else { entry += char; }
+            }
+            result.push(entry.trim()); return result;
+        }
+
+        async function loadMenu() {
+            try {
+                const res = await fetch(`${csvUrl}&t=${Date.now()}`, { cache: "no-store" });
+                const data = await res.text();
+                processCSVData(data);
+                hideSplashScreen();
+            } catch (e) {
+                hideSplashScreen();
+            }
+        }
+
+        function processCSVData(csvData) {
+            const rows = csvData.split(/\r?\n/).slice(1);
+            
+            // توزيع عدد القطع الثابتة لكل صنف (2، 3، 4، 5 قطع فقط - لا توجد قطعة واحدة)
+            const piecePattern = [4, 5, 3, 4, 2, 5, 4, 3];
+
+            menuData = rows.map((row, idx) => {
+                if(!row.trim()) return null;
+                const col = parseCSVLine(row); 
+                const category = col[0] ? col[0].trim() : "أخرى";
+                const name = col[1] ? col[1].trim() : "";
+                const desc = col[3] ? col[3].trim() : "";
+                if(!name || name === "اسم الصنف" || name === "الصنف") return null;
+
+                const assignedPieces = piecePattern[idx % piecePattern.length];
+
+                return { id: idx, category, name, desc, pieces: assignedPieces };
+            }).filter(Boolean);
+
+            if(menuData.length > 0) renderNav();
+        }
+
+        function renderNav() {
+            const categories = [...new Set(menuData.map(item => item.category))];
+            const activeDOM = document.querySelector('.cat-item.active span');
+            let currentActiveCat = activeDOM ? activeDOM.innerText : categories[0];
+            if(!categories.includes(currentActiveCat)) currentActiveCat = categories[0];
+
+            document.getElementById('catNav').innerHTML = categories.map((catName) => `
+                <div class="cat-item ${currentActiveCat === catName ? 'active' : ''}" onclick="filterCat('${catName}', this)">
+                    <div class="cat-img-box">
+                        <img src="${IMAGES_PATH}${catName}.jpg" onerror="this.onerror=null; this.src='${IMAGES_PATH}default.jpg';">
+                    </div>
+                    <span>${catName}</span>
+                </div>
+            `).join('');
+            filterCat(currentActiveCat);
+        }
+
+        function filterCat(cat, el) {
+            if(el) { 
+                document.querySelectorAll('.cat-item').forEach(b => b.classList.remove('active')); 
+                el.classList.add('active'); 
+            }
+            const filtered = menuData.filter(i => i.category === cat);
+
+            document.getElementById('menuList').innerHTML = filtered.map(item => {
+                let ingredientsElement = item.desc ? `<span class="food-ingredients">${item.desc.trim()}</span>` : "";
+
+                const itemKey = cleanKey(item.name);
+                const isItemOutOfStock = (itemsStockStatus[itemKey] === 'out');
+
+                let btnLabel = "إضافة للبوكس 🍱";
+                let isDisabled = false;
+
+                if (!isGlobalStoreOpen) {
+                    btnLabel = "نفدت الكمية 🚫";
+                    isDisabled = true;
+                } else if (isItemOutOfStock) {
+                    btnLabel = "غير متاح 🚫";
+                    isDisabled = true;
+                }
+
+                return `
+                <div class="food-card" id="card-${item.id}">
+                    <div class="card-top-content">
+                        <div class="card-image-wrapper">
+                            <img class="item-img" src="${IMAGES_PATH}${item.name}.jpg" onerror="this.onerror=null; this.src='${IMAGES_PATH}default.jpg';">
+                        </div>
+                        <div class="card-details-wrapper">
+                            <span class="food-name" title="${item.name}">${item.name}</span>
+                            <span class="item-fixed-pieces-badge">🍣 ${item.pieces} قطع</span>
+                            ${ingredientsElement}
+                        </div>
+                    </div>
+                    <div class="card-bottom-content">
+                        <button class="add-btn ${isDisabled ? 'out-of-stock-mode' : ''}" ${isDisabled ? 'disabled' : ''} onclick="addItemToCombo('${item.name.replace(/'/g, "\\'")}', ${item.pieces}, this)">
+                            ${btnLabel}
+                        </button>
+                        <div class="price-container-leftish">
+                            <span>ضمن الكومبو ✨</span>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function refreshMenuDisplay() {
+            const activeDOM = document.querySelector('.cat-item.active span');
+            if (activeDOM) filterCat(activeDOM.innerText);
+        }
+
+        function addItemToCombo(name, pieces, btn) {
+            if (!isGlobalStoreOpen) return;
+            const remaining = getRemainingPieces();
+
+            if (remaining <= 0) {
+                showAlert("اكتملت قطع الكومبو! 🍱", `لقد اخترت كامل الـ <b>${chosenCombo.pieces} قطعة</b> المحددة في الكومبو.<br>يمكنك مراجعة السلة أو تأكيد طلبك.`);
+                return;
+            }
+
+            if (pieces > remaining) {
+                showAlert("عدد القطع يتجاوز المتبقي! ⚠️", `المتبقي في الكومبو هو <b>${remaining} قطع فقط</b>، بينما الصنف يتكون من <b>${pieces} قطع</b>.<br>برجاء اختيار صنف بعدد قطع يناسب المتبقي.`);
+                return;
+            }
+
+            cart.push({
+                name: `${name} (${pieces} قطع)`,
+                rawName: name,
+                pieces: pieces,
+                img: `${IMAGES_PATH}${name}.jpg`
+            });
+
+            btn.classList.add('success-state'); 
+            btn.innerText = "تمت الإضافة ✔️";
+            setTimeout(() => { 
+                btn.classList.remove('success-state'); 
+                btn.innerText = "إضافة للبوكس 🍱"; 
+            }, 800);
+
+            updateComboUI();
+            updateCart();
+        }
+
+        function updateCart() {
+            const badge = document.getElementById('cartBadge'); 
+            if(badge) { 
+                badge.innerText = cart.length; 
+                badge.classList.toggle('show', cart.length > 0); 
+            }
+            
+            const container = document.getElementById('cartItemsList');
+            if (container) {
+                container.innerHTML = cart.map((item, idx) => `
+                    <div class="cart-item-card">
+                        <img src="${item.img}" class="cart-item-img" onerror="this.onerror=null; this.src='${IMAGES_PATH}default.jpg';">
+                        <div class="cart-item-info">
+                            <div class="cart-item-name">${item.name}</div>
+                            <span class="cart-item-pieces-badge">${item.pieces} قطع</span>
+                        </div>
+                        <span class="remove-btn" onclick="removeFromCart(${idx})">حذف 🗑️</span>
+                    </div>
+                `).join('');
+            }
+
+            const subtotal = chosenCombo.price;
+            currentDeliveryCost = selectedZone ? selectedZone.price : 0;
+            const total = subtotal + currentDeliveryCost;
+
+            document.getElementById('subtotalAmount').innerText = `${subtotal} ج.م`;
+            const deliveryTextEl = document.getElementById('deliveryCostText');
+            if (deliveryTextEl) {
+                deliveryTextEl.innerText = (selectedZone && selectedZone.custom) ? "يتحدد مع المطعم" : `${currentDeliveryCost} ج.م`;
+            }
+            document.getElementById('totalAmount').innerText = `${total} ج.م`;
+
+            updateComboUI();
+        }
+
+        function removeFromCart(idx) {
+            cart.splice(idx, 1);
+            updateCart();
+        }
+
+        function toggleCart(show) {
+            const modal = document.getElementById('cartModal');
+            if (modal) modal.style.display = show ? 'flex' : 'none';
+        }
+
+        function renderZoneList() {
+            const container = document.getElementById('zoneListContainer');
+            if (!container) return;
+
+            container.innerHTML = DELIVERY_ZONES.map((zone, idx) => `
+                <div class="zone-card-item ${selectedZone && selectedZone.name === zone.name ? 'selected' : ''}" onclick="selectZone(${idx})">
+                    <span class="zone-card-name">📍 ${zone.name}</span>
+                    <span class="zone-card-price">${zone.custom ? 'يتحدد مع المطعم' : zone.price + ' ج.م'}</span>
+                </div>
+            `).join('');
+        }
+
+        function openZoneModal() { document.getElementById('zoneModal').style.display = 'flex'; }
+        function closeZoneModal() { document.getElementById('zoneModal').style.display = 'none'; }
+
+        function selectZone(idx) {
+            selectedZone = DELIVERY_ZONES[idx];
+            const btnText = document.getElementById('selectedZoneText');
+            if (btnText) {
+                btnText.innerText = selectedZone.custom ? `📍 ${selectedZone.name}` : `📍 ${selectedZone.name} (${selectedZone.price} ج.م)`;
+            }
+            renderZoneList();
+            closeZoneModal();
+            updateCart();
+        }
+
+        function sendToWA() {
+            const remaining = getRemainingPieces();
+            if (remaining > 0) {
+                showAlert("البوكس لم يكتمل بعد! ⚠️", `متبقي لك <b>${remaining} قطعة</b> لإكمال ${chosenCombo.name}.<br>برجاء اختيار باقي القطع لتأكيد طلبك.`);
+                return;
+            }
+
+            const n = document.getElementById('uName').value.trim();
+            const p = document.getElementById('uPhone').value.trim();
+            const a = document.getElementById('uAddr').value.trim();
+            const notes = document.getElementById('uNotes') ? document.getElementById('uNotes').value.trim() : "";
+
+            if (!n || !p) { alert("برجاء إدخال الاسم ورقم الموبايل"); return; }
+            if (!selectedZone) { alert("برجاء اختيار منطقة التوصيل"); return; }
+            if (!a) { alert("برجاء إدخال العنوان بالتفصيل"); return; }
+
+            const newOrderRef = db.ref('orders').push();
+            const orderId = newOrderRef.key;
+
+            newOrderRef.set({
+                userName: n,
+                userPhone: p,
+                userAddr: a,
+                zone: selectedZone.name,
+                comboName: chosenCombo.name,
+                deliveryFee: currentDeliveryCost,
+                subtotal: chosenCombo.price,
+                totalAmount: chosenCombo.price + currentDeliveryCost,
+                notes: notes,
+                items: cart,
+                status: 'prep',
+                timestamp: Date.now()
+            });
+
+            localStorage.setItem('mizo_active_order_id', orderId);
+
+            let msg = `*طلب كومبو جديد - Mizo Sushi 🍣*\n──────────────\n`;
+            msg += `👤 *الاسم:* ${n}\n📱 *الموبايل:* ${p}\n`;
+            msg += `📍 *المنطقة:* ${selectedZone.name}\n📍 *العنوان:* ${a}\n`;
+            msg += `🍱 *حجم الكومبو:* ${chosenCombo.name} (${chosenCombo.pieces} قطعة)\n`;
+            msg += `──────────────\n🍣 *تشكيلة القطع المختارة:*\n`;
+            cart.forEach(i => { msg += `• ${i.name}\n`; });
+            if (notes) msg += `──────────────\n📝 *ملاحظات:* ${notes}\n`;
+            msg += `──────────────\n💵 *سعر الكومبو:* ${chosenCombo.price} جنيه\n`;
+            msg += `🛵 *التوصيل:* ${selectedZone.custom ? 'يتحدد مع المطعم' : currentDeliveryCost + ' جنيه'}\n`;
+            msg += `💰 *الإجمالي:* ${chosenCombo.price + currentDeliveryCost} جنيه\n_Mizo Sushi ✨_`;
+
+            toggleCart(false);
+            window.open(`https://wa.me/201556620644?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        // لوحة التحكم والشات
+        function openAdminModal() {
+            document.getElementById('adminModal').style.display = 'flex';
+            document.getElementById('adminLoginStep').style.display = 'block';
+            document.getElementById('adminControlStep').style.display = 'none';
+            document.getElementById('adminPassInput').value = '';
+        }
+
+        function closeAdminModal() { document.getElementById('adminModal').style.display = 'none'; }
+
+        function checkAdminPass() {
+            if (document.getElementById('adminPassInput').value === SECRET_PIN) {
+                document.getElementById('adminLoginStep').style.display = 'none';
+                document.getElementById('adminControlStep').style.display = 'block';
+                renderAdminItemsList();
+                renderLiveKitchenOrders();
+            } else {
+                alert('الرقم السري غير صحيح!');
+            }
+        }
+
+        function switchAdminTab(tabId, btn) {
+            document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.admin-tab-section').forEach(s => s.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        function setGlobalStoreStatus(status) {
+            db.ref('global_restaurant_status').set(status);
+        }
+
+        function renderAdminItemsList() {
+            const container = document.getElementById('adminItemsContainer');
+            if (!container) return;
+
+            container.innerHTML = menuData.map(item => {
+                const itemKey = cleanKey(item.name);
+                const isOutOfStock = (itemsStockStatus[itemKey] === 'out');
+                return `
+                <div class="admin-item-row">
+                    <span class="admin-item-name">${item.name} (${item.pieces} قطع)</span>
+                    <button class="admin-toggle-btn ${isOutOfStock ? 'btn-out-stock' : 'btn-in-stock'}" onclick="toggleItemStock('${item.name}')">
+                        ${isOutOfStock ? 'نفدت الكمية 🚫' : 'متاح ✅'}
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        function toggleItemStock(itemName) {
+            const itemKey = cleanKey(itemName);
+            const currentStatus = itemsStockStatus[itemKey] || 'in';
+            db.ref(`items_stock/${itemKey}`).set(currentStatus === 'out' ? 'in' : 'out');
+        }
+
+        function renderLiveKitchenOrders() {
+            const container = document.getElementById('liveOrdersContainer');
+            if (!container) return;
+
+            const orderKeys = Object.keys(liveOrdersData).reverse();
+            if (orderKeys.length === 0) {
+                container.innerHTML = `<p style="font-size: 0.75rem; color: var(--desc-text); text-align:center; padding:10px;">لا توجد طلبات حتى الآن 📭</p>`;
+                return;
+            }
+
+            container.innerHTML = orderKeys.map(key => {
+                const ord = liveOrdersData[key];
+                const itemsStr = ord.items ? ord.items.map(i => `• ${i.name}`).join('<br>') : '';
+                return `
+                <div class="live-order-card">
+                    <button class="delete-order-x-btn" onclick="deleteOrderFromKitchen('${key}')">✕</button>
+                    <div class="live-order-header">
+                        <span>👤 ${ord.userName || 'عميل'} (${ord.comboName || ''})</span>
+                    </div>
+                    <div style="font-size:0.72rem; color:var(--desc-text);">📞 ${ord.userPhone || ''} | 📍 ${ord.zone || ''}</div>
+                    <div class="live-order-items">${itemsStr}</div>
+                    <div style="font-size:0.75rem; font-weight:800; color:var(--brand-red);">💰 الإجمالي: ${ord.totalAmount || 0} ج.م</div>
+                </div>`;
+            }).join('');
+        }
+
+        function deleteOrderFromKitchen(orderId) {
+            if (confirm('هل أنت متأكد من حذف الطلب؟')) db.ref(`orders/${orderId}`).remove();
+        }
+
+        function openUserChatModal() {
+            const activeOrderId = localStorage.getItem('mizo_active_order_id');
+            if (!activeOrderId) return;
+            chatSenderRole = 'user';
+            activeChatOrderId = activeOrderId;
+            document.getElementById('chatTitle').innerText = "💬 شات مع المطعم";
+            document.getElementById('chatModal').style.display = 'flex';
+            listenToChatMessages(activeOrderId);
+        }
+
+        function closeChatModal() {
+            document.getElementById('chatModal').style.display = 'none';
+            if (activeChatOrderId) db.ref(`orders/${activeChatOrderId}/chats`).off();
+        }
+
+        function listenToChatMessages(orderId) {
+            const list = document.getElementById('chatMessagesList');
+            db.ref(`orders/${orderId}/chats`).on('value', (snapshot) => {
+                const chats = snapshot.val() || {};
+                list.innerHTML = Object.values(chats).map(msg => {
+                    const roleClass = msg.sender === 'user' ? 'user' : 'admin';
+                    const label = msg.sender === 'user' ? 'أنت' : 'المطعم';
+                    return `<div class="chat-msg-bubble ${roleClass}"><b>${label}:</b> ${msg.text}</div>`;
+                }).join('');
+                list.scrollTop = list.scrollHeight;
+            });
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chatInputField');
+            const text = input.value.trim();
+            if (!text || !activeChatOrderId) return;
+            db.ref(`orders/${activeChatOrderId}/chats`).push({
+                sender: chatSenderRole,
+                text: text,
+                timestamp: Date.now()
+            });
+            input.value = '';
+        }
+
+        function handleThemeToggle() {
+            const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme_preference', newTheme);
+            const icon = document.getElementById('themeIcon');
+            if (icon) icon.innerText = newTheme === 'dark' ? '🌙' : '☀️';
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('theme_preference') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            const icon = document.getElementById('themeIcon');
+            if (icon) icon.innerText = savedTheme === 'dark' ? '🌙' : '☀️';
+
+            const themeBtn = document.getElementById('themeToggleBtn');
+            if (themeBtn) themeBtn.addEventListener('click', handleThemeToggle);
+
+            loadMenu();
+            renderZoneList();
+            updateComboUI();
+        });
+    </script>
+</body>
+</html>
